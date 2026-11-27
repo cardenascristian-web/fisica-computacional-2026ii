@@ -1,0 +1,63 @@
+% Homework 9 (Semana 9) - Taller 10 en el material docente.
+% Archivo en texto plano con código LaTeX. Copiar a Overleaf como main.tex.
+% Resultados de ejecucion aportados por el estudiante y comprobaciones numericas.
+\documentclass[10pt,a4paper]{article}
+\usepackage[spanish,es-noshorthands]{babel}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[a4paper,top=1.45cm,bottom=1.40cm,left=1.60cm,right=1.60cm]{geometry}
+\usepackage{amsmath,booktabs,hyperref}
+\hypersetup{colorlinks=true,urlcolor=black}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3.3pt}
+\setlength{\abovedisplayskip}{4pt}
+\setlength{\belowdisplayskip}{4pt}
+
+\begin{document}
+\begin{center}
+{\large\bfseries Física Computacional (106018C)}\\[2pt]
+{\bfseries Homework 9: librería de integración Fortran--Python mediante F2PY}\\[2pt]
+Cristian Andrés Cárdenas Muñoz (2518531) --- 27 de noviembre de 2026
+\end{center}
+\hrule\vspace{4pt}
+
+\textbf{1. Contexto físico y objetivo.}
+El taller conecta dos lenguajes para reutilizar algoritmos de integración numérica: Fortran realiza los cálculos y Python prepara muestras, analiza errores y compara tiempos. Se aplicaron las reglas compuestas del trapecio y Simpson a la integral conocida de $\sin x$ y a la integral de Planck, relacionada con la constante de Stefan--Boltzmann.
+
+\textbf{2. Método computacional.}
+En \texttt{módulo\_integracion.f90} se programaron las subrutinas \texttt{trapecio} y \texttt{simpson}, con arreglos \texttt{real(8)}, declaraciones \texttt{intent} y acumulacion explicita de los términos. Para un paso uniforme $h$:
+\[
+T=h\left[\frac{y_1+y_n}{2}+\sum_{i=2}^{n-1}y_i\right],\qquad
+S=\frac{h}{3}\left[y_1+y_n+4\!\sum_{i\,\mathrm{par}}y_i+2\!\sum_{\substack{i\,\mathrm{impar}\\3\le i\le n-2}}y_i\right].
+\]
+La regla de Simpson requiere $n$ impar. El módulo se compiló mediante \texttt{numpy.f2py} como librería \texttt{integ} y se invocó desde Python. No se utilizaron rutinas externas para resolver las integrales; \texttt{np.trapezoid} se empleo solo para el experimento de tiempos permitido.
+
+\textbf{3. Resultados y convergencia.}
+Se compararon cuatro mallas para $\int_0^\pi\sin x\,dx=2$:
+\begin{center}
+\begin{tabular}{@{}rrrr@{}}
+\toprule
+$n$ & $h$ & Error trapecio & Error Simpson\\
+\midrule
+11 & 0.314159 & $1.64765\times10^{-2}$ & $1.09517\times10^{-4}$\\
+21 & 0.157080 & $4.11403\times10^{-3}$ & $6.78444\times10^{-6}$\\
+41 & 0.078540 & $1.02819\times10^{-3}$ & $4.23093\times10^{-7}$\\
+81 & 0.039270 & $2.57028\times10^{-4}$ & $2.64288\times10^{-8}$\\
+\bottomrule
+\end{tabular}
+\end{center}
+Al reducir $h$ a la mitad, el error disminuyo aproximadamente por factores de 4 (trapecio) y 16 (Simpson), consistentes con los ordenes $h^2$ y $h^4$. Para $I=\int_0^\infty x^3/(e^x-1)\,dx$, se empleo $x=t/(1-t)$ y Simpson con 2001 puntos: $I=6.4939394023$, frente a $\pi^4/15$ (error inferior a $10^{-10}$). Se obtuvo $\sigma\approx5.670374419\times10^{-8}\,\mathrm{W\,m^{-2}\,K^{-4}}$.
+
+\textbf{4. Comparación de rendimiento y decision de implementación.}
+El ejemplo introductorio de energía cinética con $10^6$ particulas, ejecutado en Colab, dio tiempos mínimos de \textbf{845.972 ms} (Python puro), \textbf{7.498 ms} (NumPy) y \textbf{1.762 ms} (Fortran), equivalentes a aceleraciones aproximadas de 113 y 480 veces respecto a Python. \emph{Estos tiempos corresponden al ejemplo de energía cinética, no al experimento de trapecios de la actividad 4}, que se ejecuta por separado en el notebook.
+
+Una dificultad concreta fue tratar el extremo $t=1$ en la sustitución de Planck, donde $x=t/(1-t)$ es indefinido. Se asignó el limite del integrando, cero, en ambos extremos; en los puntos interiores se uso \texttt{expm1} para reducir pérdida de precisión y se evito el desbordamiento para $x$ grande. Tambien se reinició el entorno tras compilar para cargar la version correcta de la librería.
+
+\textbf{5. Conclusión.}
+F2PY permitió llamar procedimientos numéricos propios de Fortran desde Python. Las pruebas de orden y la integral de Planck concordaron con las referencias. El rendimiento mejora al ejecutar ciclos en código compilado, aunque la ganancia concreta depende del algoritmo y de la máquina.
+
+\textbf{Verificación:} \textbf{3/3 PASS} en Google Colab, tras reiniciar y ejecutar todas las celdas.\\
+\textbf{Uso de IA:} Se utilizó ChatGPT como apoyo para optimizar codigo y corregir gramatica y estructura de texto. Las pruebas se ejecutaron en Google Colab.\\
+\textbf{Repositorio:} \href{https://github.com/cardenascristian-web/fisica-computacional-2026ii/tree/main/Taller_9/taller_f2py}{GitHub --- Taller\_9/taller\_f2py}.
+\end{document}
