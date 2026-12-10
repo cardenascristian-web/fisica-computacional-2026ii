@@ -1,0 +1,13 @@
+Motor: nativo
+[PASS] 1. Fuerza gravitacional simetrica — error max = 5.21e-11
+[PASS] 2. Condiciones fisicas iniciales — E0=-1.287141991766; |P0|=0.0e+00; |CM0|=0.0e+00
+[PASS] 3. Conservacion de energia — max |ΔE/E0|=1.46e-13 (limite 1e-9)
+[PASS] 4. Momento lineal, centro de masa y momento angular — errores P=8.0e-15, CM=8.2e-15, L=4.5e-14
+[PASS] 5. Retorno orbital cerca del periodo de referencia — ||y(T)-y(0)||=2.64e-07; piso de cierre por redondeo en datos iniciales
+[PASS] 6. Convergencia temporal de RK4 — orden medido = 4.277 (intervalo 3.8 a 4.6)
+[PASS] 7. FFT propia e inversa — error respecto a definicion NumPy = 6.47e-15; inversa = 4.74e-16
+[PASS] 8. Periodo orbital mediante FFT — T_FFT=6.32593109; error relativo=2.72e-06 (limite 0.5 %)
+[PASS] 9. Perturbacion con P(0) conservado — |ΔP(0)|=0.0e+00; δ=0.001
+[PASS] 10. Separacion de trayectorias perturbadas — separacion final RMS=0.026395 (umbral ilustrativo > 0.01)
+
+RESULTADO: 10/10 PASS

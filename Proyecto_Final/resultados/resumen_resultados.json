@@ -1,0 +1,115 @@
+{
+  "autores": [
+    "Cristian Andres Cardenas Munoz",
+    "Juan Manuel Rosero Garcia"
+  ],
+  "motor_utilizado": "nativo",
+  "integrador": "Runge-Kutta clasico RK4, propio en Fortran",
+  "unidades": "adimensionales G=m1=m2=m3=1",
+  "fuente_condiciones": "Propuesta aprobada; Chenciner y Montgomery (2000)",
+  "periodo_referencia": 6.3259139,
+  "energia_inicial": -1.287141991766326,
+  "error_relativo_energia_max_un_ciclo": 1.4594328906074538e-13,
+  "retorno_estado_un_ciclo": 2.639068009578061e-07,
+  "error_momento_lineal_max": 8.005932084973442e-15,
+  "error_centro_masa_max": 8.203414856664975e-15,
+  "error_momento_angular_max": 4.496403249731884e-14,
+  "orden_rk4_observado": 4.277294170381447,
+  "referencia_convergencia": {
+    "dt": 5.000010986578985e-05,
+    "pasos": 126518,
+    "tipo": "referencia numerica con los mismos valores iniciales truncados"
+  },
+  "convergencia": [
+    {
+      "paso_solicitado": 0.04,
+      "paso_efectivo": 0.04003742974683544,
+      "n_pasos": 158,
+      "error_estado_vs_referencia": 4.8823332714621645e-05,
+      "error_relativo_energia_max": 2.694374023157457e-06,
+      "error_retorno": 4.856486094817445e-05,
+      "para_ajuste": true
+    },
+    {
+      "paso_solicitado": 0.02,
+      "paso_efectivo": 0.02001871487341772,
+      "n_pasos": 316,
+      "error_estado_vs_referencia": 2.171971735467519e-06,
+      "error_relativo_energia_max": 8.448112148780724e-08,
+      "error_retorno": 1.915884435527333e-06,
+      "para_ajuste": true
+    },
+    {
+      "paso_solicitado": 0.01,
+      "paso_efectivo": 0.009993544865718799,
+      "n_pasos": 633,
+      "error_estado_vs_referencia": 1.0744668872727164e-07,
+      "error_relativo_energia_max": 2.6314466893307765e-09,
+      "error_retorno": 1.6225702819084152e-07,
+      "para_ajuste": true
+    },
+    {
+      "paso_solicitado": 0.005,
+      "paso_efectivo": 0.005000722450592885,
+      "n_pasos": 1265,
+      "error_estado_vs_referencia": 5.8814119707330385e-09,
+      "error_relativo_energia_max": 8.645863304344378e-11,
+      "error_retorno": 2.582613773007991e-07,
+      "para_ajuste": true
+    },
+    {
+      "paso_solicitado": 0.0025,
+      "paso_efectivo": 0.0025003612252964425,
+      "n_pasos": 2530,
+      "error_estado_vs_referencia": 3.405435715236253e-10,
+      "error_relativo_energia_max": 5.614503883890094e-12,
+      "error_retorno": 2.63588040282377e-07,
+      "para_ajuste": true
+    },
+    {
+      "paso_solicitado": 0.001,
+      "paso_efectivo": 0.0009999863895036357,
+      "n_pasos": 6326,
+      "error_estado_vs_referencia": 7.912068651090536e-12,
+      "error_relativo_energia_max": 1.4594328906074538e-13,
+      "error_retorno": 2.639068009578061e-07,
+      "para_ajuste": false
+    },
+    {
+      "paso_solicitado": 0.0005,
+      "paso_efectivo": 0.0004999931947518179,
+      "n_pasos": 12652,
+      "error_estado_vs_referencia": 3.7394593947584576e-13,
+      "error_relativo_energia_max": 1.1040627068425183e-14,
+      "error_retorno": 2.6391412193032504e-07,
+      "para_ajuste": false
+    },
+    {
+      "paso_solicitado": 0.0001,
+      "paso_efectivo": 0.0001000002197315797,
+      "n_pasos": 63259,
+      "error_estado_vs_referencia": 6.677402473940813e-13,
+      "error_relativo_energia_max": 2.1391214945073792e-14,
+      "error_retorno": 2.639149093792676e-07,
+      "para_ajuste": false
+    }
+  ],
+  "fourier": {
+    "periodo_estimado": 6.325931089152972,
+    "frecuencia_estimada": 0.15807949626809764,
+    "error_relativo_periodo": 2.7172600265412683e-06,
+    "frecuencia_pico_mayor": 0.1583120912295796,
+    "ciclos_simulados": 12,
+    "n_fft": 262144
+  },
+  "perturbacion": {
+    "delta_velocidad_opuesta": 0.001,
+    "separacion_rms_final": 0.026395169040700012,
+    "separacion_maxima": 0.026395169040700012,
+    "momento_lineal_inicial_perturbado": [
+      0.0,
+      0.0
+    ],
+    "ciclos_simulados": 4
+  }
+}

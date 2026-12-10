@@ -1,0 +1,5 @@
+numpy>=1.26
+matplotlib>=3.7
+# Para compilar la interfaz con NumPy moderno:
+meson>=1.3
+ninja>=1.11
