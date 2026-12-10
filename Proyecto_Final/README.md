@@ -85,6 +85,4 @@ python animacion.py --motor f2py           # animación GIF para exposición
 
 ## Uso ético de herramientas de IA
 
-Se utilizó ChatGPT como herramienta de apoyo para organizar el código, proponer verificaciones, revisar resultados y redactar documentación. **La autoría, supervisión de los resultados y capacidad de explicar las decisiones numéricas son responsabilidad de los integrantes.** Declarar con precisión las herramientas realmente utilizadas al elaborar el informe final y en la sustentación.
-
-**Nota:** el informe científico de 6–10 páginas, su fuente `.tex` y el PDF se incorporarán al terminar la fase experimental. No forman parte de esta versión de código, por solicitud expresa de los integrantes.
+Se utilizó ChatGPT como herramienta de apoyo para estructurar el proyecto, revisar progresos, corregir errores de codigo y sugerir posibles mejoras. Además fue utilizado para verificar formato y redaccion correcta de los documentos.
