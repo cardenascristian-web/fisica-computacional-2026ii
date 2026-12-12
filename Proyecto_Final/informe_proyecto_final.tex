@@ -1,0 +1,276 @@
+\documentclass[10pt,a4paper]{article}
+
+% Informe científico del proyecto final — Física Computacional 2026-II.
+% Las siete figuras proceden de los scripts del repositorio Proyecto_Final/.
+% Compilar con pdfLaTeX (Overleaf: pdfLaTeX, archivo principal este .tex).
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[spanish,es-noshorthands]{babel}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs,tabularx,array}
+\usepackage{microtype}
+\usepackage{geometry}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+\usepackage{enumitem}
+\usepackage{setspace}
+
+\geometry{top=2.12cm,bottom=2.0cm,left=2.25cm,right=2.25cm}
+\graphicspath{{figuras/}}
+\captionsetup{font=small,labelfont=bf,skip=5pt}
+\setlength{\parindent}{1.1em}
+\setlength{\parskip}{0.15em}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\floatsep}{9pt plus 2pt minus 2pt}
+\setlength{\intextsep}{9pt plus 2pt minus 2pt}
+\setstretch{1.075}
+\fancyhf{}
+\fancyhead[L]{\small Física Computacional · Universidad del Valle}
+\fancyhead[R]{\small Proyecto final · 2026-II}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\pagestyle{fancy}
+\hypersetup{colorlinks=true,linkcolor=black,citecolor=black,urlcolor=blue!40!black,pdftitle={Simulación numérica del problema gravitacional de los tres cuerpos},pdfauthor={Cristian Andrés Cárdenas Muñoz; Juan Manuel Rosero García}}
+\newcommand{\vect}[1]{\boldsymbol{#1}}
+\newcommand{\deltat}{\Delta t}
+\newcommand{\errE}{\varepsilon_E}
+\newcommand{\RMS}{\mathrm{RMS}}
+\newcommand{\orden}{\mathcal{O}}
+
+\begin{document}
+\begin{center}
+{\Large\bfseries Simulación numérica del problema gravitacional de los tres cuerpos:\par}
+\vspace{2pt}
+{\large\bfseries órbita periódica en ocho, convergencia de RK4 y sensibilidad a perturbaciones\par}
+\vspace{9pt}
+{\normalsize Cristian Andrés Cárdenas Muñoz \quad y \quad Juan Manuel Rosero García\par}
+\vspace{3pt}
+{\small Física Computacional (106018C) · Universidad del Valle · 2026-II\par}
+\end{center}
+\vspace{-4pt}
+\begin{abstract}
+Se estudia numéricamente la trayectoria periódica en forma de ocho de tres masas puntuales iguales que interactúan mediante la gravitación de Newton. Se implementó un integrador Runge--Kutta clásico de cuarto orden (RK4) en Fortran y se conectó con Python mediante F2PY; los análisis y las figuras se generaron con código reproducible. En unidades adimensionales se obtuvo una energía inicial de $-1.287141991766$ y, con un paso cercano a $10^{-3}$ durante un período, un error relativo energético máximo de $1.46\times10^{-13}$. El estudio de refinamiento arrojó un orden temporal experimental de $4.277$ en el régimen de truncamiento, mientras que la aproximación al estado inicial tras un ciclo presentó un error de $2.64\times10^{-7}$. Una transformada rápida de Fourier de implementación propia estimó un período de $6.32593109$, compatible con la referencia $6.3259139$. Al modificar dos velocidades iniciales en sentidos opuestos, preservando el momento lineal total, las trayectorias mostraron una separación espacial medible. Once verificaciones automatizadas resultaron satisfactorias, incluida una comparación de ambas interfaces de ejecución del mismo núcleo Fortran. Los resultados identifican tanto la precisión alcanzable como las limitaciones asociadas con las condiciones iniciales truncadas y con la interpretación de las perturbaciones.
+\end{abstract}
+\noindent\textbf{Palabras clave:} problema de tres cuerpos; órbita en ocho; Runge--Kutta; convergencia numérica; F2PY; transformada de Fourier.
+
+\section{Introducción y motivación}
+El problema gravitacional de tres cuerpos es un ejemplo clásico de dinámica no lineal: cada cuerpo modifica constantemente el campo gravitacional que actúa sobre los otros dos, de manera que la evolución debe tratarse como un sistema acoplado. Aunque existen soluciones particulares y herramientas analíticas para describir aspectos del movimiento, el caso general no cuenta con una expresión cerrada sencilla para todas sus trayectorias. Esto convierte a la integración numérica en un recurso central para estudiar configuraciones físicamente relevantes, siempre que la simulación esté acompañada por pruebas de consistencia y precisión.
+
+Una referencia especialmente interesante es la \emph{coreografía en forma de ocho}. Para tres masas iguales, Chenciner y Montgomery demostraron la existencia de una órbita periódica en la cual los tres cuerpos recorren la misma curva cerrada, separados temporalmente entre sí y sin colisionar \cite{chenciner2000}. La geometría de la órbita no es el único criterio de corrección: una curva visualmente parecida a un ocho podría obtenerse con errores relevantes en energía, fase o velocidad. Por ello, la reproducción de esta solución exige comparar distintas evidencias, incluyendo invariantes mecánicos, convergencia temporal y retorno aproximado al estado inicial.
+
+El presente proyecto articula técnicas trabajadas durante el curso de Física Computacional: ecuaciones diferenciales ordinarias y RK4, programación modular en Fortran, interoperabilidad F2PY con Python y análisis espectral por Fourier \cite{pinilla2026}. El núcleo físico y el integrador se implementaron sin recurrir a un solucionador externo de ecuaciones diferenciales; Python organiza las simulaciones, evalúa magnitudes conservadas, ejecuta verificaciones y produce figuras. Una segunda ruta de ejecución, nativa de Fortran, permite contrastar la interfaz F2PY con el mismo código de integración.
+
+La \textbf{pregunta central} es: \emph{¿cómo cambia la precisión de la órbita en ocho y el error de conservación de energía al refinar el paso temporal de RK4, y cómo se separa la evolución al perturbar ligeramente las velocidades iniciales?} Para responderla se plantean cuatro metas: reproducir la órbita de referencia, medir el orden numérico y los invariantes físicos, estimar el período a partir de una señal de posición y cuantificar un experimento de perturbación con momento lineal inicial conservado. Las conclusiones se restringen deliberadamente a lo observado en estos cálculos; en particular, no se pretende demostrar caos a partir de una única trayectoria perturbada.
+
+\section{Método computacional}
+\subsection{Modelo gravitacional y condiciones iniciales}
+Se consideran tres masas puntuales en un plano, aisladas de fuerzas externas, con $G=m_1=m_2=m_3=1$. Las posiciones y velocidades de cada cuerpo son $\vect r_i(t),\vect v_i(t)\in\mathbb{R}^2$. El modelo newtoniano se expresa como
+\begin{equation}
+\frac{d\vect r_i}{dt}=\vect v_i,
+\qquad
+\frac{d\vect v_i}{dt}=\sum_{\substack{j=1\\j\ne i}}^3
+\frac{\vect r_j-\vect r_i}{\|\vect r_j-\vect r_i\|^3},\quad i=1,2,3.
+\label{eq:modelo}
+\end{equation}
+El vector de estado reúne doce componentes reales: dos coordenadas de posición y dos de velocidad para cada cuerpo. Se emplearon las condiciones iniciales publicadas para la órbita en ocho, en la orientación recogida en la propuesta aprobada:
+\begin{equation}
+\begin{aligned}
+\vect r_1(0)&=(0.97000436,-0.24308753), & \vect r_2(0)&=-\vect r_1(0), &\vect r_3(0)&=(0,0),\\
+\vect v_1(0)&=(-0.466203685,-0.43236573), & \vect v_2(0)&=\vect v_1(0), &\vect v_3(0)&=-2\vect v_1(0).
+\end{aligned}
+\label{eq:iniciales}
+\end{equation}
+El período nominal de comparación es $T_{\mathrm{ref}}=6.3259139$ \cite{chenciner2000}. Se trata de cifras decimales truncadas, no de condiciones iniciales con precisión matemática infinita. Este hecho es relevante cuando el paso de integración se hace muy pequeño: un error residual de cierre no debe atribuirse automáticamente al integrador.
+
+Se calcularon, además de las trayectorias, los siguientes invariantes ideales del sistema continuo:
+\begin{equation}
+E=\frac12\sum_{i=1}^3\|\vect v_i\|^2-\sum_{i<j}\frac{1}{\|\vect r_i-\vect r_j\|},\qquad
+\vect P=\sum_i\vect v_i,\qquad
+\vect R_{\rm CM}=\frac13\sum_i\vect r_i,
+\label{eq:invariantes}
+\end{equation}
+\begin{equation}
+L_z=\sum_i(x_iv_{iy}-y_iv_{ix}).
+\label{eq:angmom}
+\end{equation}
+En el estado inicial, la simetría impone $\vect P(0)=\vect 0$ y $\vect R_{\rm CM}(0)=\vect 0$; el momento angular inicial también es aproximadamente cero. La energía mecánica inicial es negativa; este dato por sí solo no demuestra periodicidad ni garantiza que los tres cuerpos permanezcan ligados durante cualquier evolución.
+
+\subsection{Integrador propio RK4 y acoplamiento Fortran--Python}
+Se escribió el problema como $d\vect y/dt=\vect F(\vect y)$ y se implementaron en \texttt{modulo\_tres\_cuerpos.f90} las aceleraciones, el paso de RK4 y la integración completa. Para cada instante $t_n$, con paso $h$, se usan cuatro evaluaciones:
+\begin{equation}
+\begin{aligned}
+\vect k_1&=\vect F(\vect y_n),
+&\vect k_2&=\vect F(\vect y_n+\tfrac h2\vect k_1),\\
+\vect k_3&=\vect F(\vect y_n+\tfrac h2\vect k_2),
+&\vect k_4&=\vect F(\vect y_n+h\vect k_3),\\[-2pt]
+\vect y_{n+1}&=\vect y_n+\frac h6\left(\vect k_1+2\vect k_2+2\vect k_3+\vect k_4\right).
+\end{aligned}
+\label{eq:rk4}
+\end{equation}
+El método tiene error global de orden $\orden(h^4)$ mientras domina la truncación y se cumplen las hipótesis de regularidad \cite{nist2026}. En cada simulación se fijó exactamente el instante final al elegir $n=\mathrm{round}(t_f/h_{\rm solicitado})$ y luego $h_{\rm ef}=t_f/n$; por ello se distinguen el paso solicitado y el realmente empleado. La precisión de los cálculos es doble (\texttt{real(8)}).
+
+La biblioteca Fortran se compila con F2PY bajo el nombre \texttt{trescuerpos}; Python invoca el mismo procedimiento que utiliza el ejecutable nativo \texttt{motor\_cli.f90}. Los arreglos de posiciones y velocidades tienen forma $2\times3\times(n+1)$. Se comprobaron ambas rutas sobre un conjunto común de datos. La división de responsabilidades del software es deliberada: Fortran resuelve la dinámica; Python calcula invariantes, genera archivos CSV/JSON, efectúa el análisis de Fourier, produce las gráficas y ejecuta la suite de pruebas. No se aplicó suavizado artificial de la fuerza gravitacional; estados que impliquen distancias degeneradas se señalan como inválidos.
+
+\subsection{Medidas de error, espectro y perturbación}
+Para evaluar la conservación energética se usa el máximo, durante un período, de
+\begin{equation}
+\errE(t)=\left|\frac{E(t)-E(0)}{E(0)}\right|.
+\end{equation}
+El error de retorno es la norma euclidiana del vector que concatena posiciones y velocidades: $\|\vect y(T_{\rm ref})-\vect y(0)\|_2$. Para estudiar convergencia se compara el estado final de cada paso con una \emph{referencia numérica interna} producida con $h\simeq5\times10^{-5}$, usando \emph{exactamente las mismas condiciones iniciales truncadas}; de este modo se aísla el error de integración respecto de la diferencia con una solución periódica ideal.
+
+Los cinco pasos de la propuesta ($10^{-2}$, $5\times10^{-3}$, $10^{-3}$, $5\times10^{-4}$, $10^{-4}$) se complementaron con pasos más grandes ($0.04$, $0.02$, $0.0025$), necesarios para ajustar la pendiente antes de la saturación numérica. El orden experimental se determinó mediante una regresión lineal de $\log(\text{error final})$ contra $\log(h_{\rm ef})$ sobre cinco tamaños de paso del régimen de truncamiento.
+
+Como prueba independiente del período, se simularon doce ciclos y se construyó el espectro combinado de las dos coordenadas del primer cuerpo. Se implementó una FFT radix 2 propia en Python, siguiendo la descomposición de Cooley y Tukey \cite{cooley1965}, con sustracción de la media, ventana de Hann, relleno con ceros y refinamiento parabólico del pico. El algoritmo localiza el primer pico local suficientemente prominente sin consultar el período de referencia; dicho valor solo entra en la \emph{comparación posterior}. El relleno con ceros interpola el espectro muestreado, pero no crea información temporal adicional.
+
+Por último, se aplicó una perturbación de amplitud $\delta=10^{-3}$ sobre las componentes $x$ de dos velocidades: $v_{1x}\mapsto v_{1x}+\delta$ y $v_{2x}\mapsto v_{2x}-\delta$. Esta elección preserva $\vect P(0)$ por construcción. La separación de órbitas se midió como
+\begin{equation}
+ d_{\RMS}(t)=\left[\frac{1}{3}\sum_{i=1}^3 \|\vect r_i^{\,(\rm pert)}(t)-\vect r_i^{\,(\rm ref)}(t)\|^2\right]^{1/2},
+ \label{eq:rms}
+\end{equation}
+con una ventana total de cuatro períodos. Esta cantidad describe sensibilidad observada, sin constituir una estimación del exponente de Lyapunov.
+
+\section{Resultados}
+\subsection{Reproducción de la trayectoria periódica}
+La integración reprodujo la curva en forma de ocho con los tres cuerpos moviéndose sobre una misma trayectoria geométrica. La Figura~\ref{fig:orbita} presenta las posiciones y el recorrido correspondiente a un ciclo. Las condiciones iniciales se fijaron en el centro de masa; durante la evolución el sistema permaneció muy próximo a ese origen. Las componentes de la velocidad del primer cuerpo (Figura~\ref{fig:velocidad}) muestran una variación temporal no sinusoidal, coherente con una aceleración gravitacional que cambia continuamente con la configuración.
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.78\linewidth]{01_orbita_en_ocho.png}
+\caption{Órbita en ocho obtenida con el integrador RK4 propio. Cada color identifica el primer tercio del recorrido de uno de los cuerpos; la curva gris indica la trayectoria geométrica compartida. Ejes y tiempo en unidades adimensionales.}
+\label{fig:orbita}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.66\linewidth]{03_velocidad.png}
+\caption{Componentes de velocidad del primer cuerpo durante un período. La señal es periódica, pero su forma no es una sinusoide pura.}
+\label{fig:velocidad}
+\end{figure}
+
+\subsection{Conservación de magnitudes físicas}
+Con $h\simeq10^{-3}$, la energía inicial calculada fue $E(0)=-1.287141991766326$ y el máximo error relativo energético en un período alcanzó $1.459\times10^{-13}$. Las desviaciones máximas del momento lineal, centro de masa y momento angular fueron, respectivamente, $8.01\times10^{-15}$, $8.20\times10^{-15}$ y $4.50\times10^{-14}$. La Figura~\ref{fig:conservacion} muestra estas variaciones a lo largo del ciclo. Todas son pequeñas, aunque no equivalen a conservación analítica exacta por parte del esquema RK4.
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.77\linewidth]{02_conservacion.png}
+\caption{Errores de conservación sobre un período, representados en escala logarítmica. Para el momento lineal, centro de masa y momento angular se representan variaciones absolutas respecto del instante inicial.}
+\label{fig:conservacion}
+\end{figure}
+
+\subsection{Convergencia temporal y error de cierre}
+Los errores de estado final frente a la referencia interna disminuyeron desde $4.88\times10^{-5}$ con $h\approx0.04$ hasta valores del orden de $10^{-12}$ cuando $h\approx10^{-3}$, como recoge la Tabla~\ref{tab:convergencia}. La pendiente logarítmica estimada en los cinco pasos designados para el ajuste fue $p=4.277$, compatible con el comportamiento de cuarto orden esperado. El valor no tiene por qué ser exactamente cuatro: se obtiene sobre un número finito de mallas, con una referencia también numérica.
+
+\begin{table}[!htbp]
+\centering
+\caption{Refinamiento temporal durante un período. Los errores comparan el estado final con una integración de referencia ($h\simeq5\times10^{-5}$) obtenida desde los mismos datos iniciales truncados.}
+\label{tab:convergencia}
+\small
+\begin{tabular}{@{}rrrr@{}}
+\toprule
+$h$ solicitado & Pasos $n$ & Error del estado final & $\max\errE$ \\
+\midrule
+$0.0400$ & 158   & $4.882\times10^{-5}$ & $2.694\times10^{-6}$ \\
+$0.0200$ & 316   & $2.172\times10^{-6}$ & $8.448\times10^{-8}$ \\
+$0.0100$ & 633   & $1.074\times10^{-7}$ & $2.631\times10^{-9}$ \\
+$0.0050$ & 1265  & $5.881\times10^{-9}$ & $8.646\times10^{-11}$ \\
+$0.0025$ & 2530  & $3.405\times10^{-10}$ & $5.615\times10^{-12}$ \\
+$0.0010$ & 6326  & $7.912\times10^{-12}$ & $1.459\times10^{-13}$ \\
+$0.0005$ & 12652 & $3.739\times10^{-13}$ & $1.104\times10^{-14}$ \\
+$0.0001$ & 63259 & $6.677\times10^{-13}$ & $2.139\times10^{-14}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.77\linewidth]{04_convergencia_rk4.png}
+\caption{Error del estado final frente al paso efectivo. El ajuste se realiza en el tramo donde domina la truncación; para los pasos más finos la curva se aparta de la tendencia por límites de precisión.}
+\label{fig:convergencia}
+\end{figure}
+
+En particular, el error del estado final ya no decrece monótonamente entre $h\approx5\times10^{-4}$ y $h\approx10^{-4}$; tampoco lo hace el error energético. La Figura~\ref{fig:energia_paso} evidencia este \emph{piso numérico}. El error de retorno al estado inicial después de $T_{\rm ref}$ fue $2.639\times10^{-7}$ para $h\approx10^{-3}$ y permaneció próximo a esa escala para mallas más finas. La distinción es esencial: un paso menor reduce el error de discretización, pero no corrige automáticamente las cifras truncadas de las condiciones iniciales ni del período empleado como referencia.
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.75\linewidth]{05_energia_vs_paso.png}
+\caption{Máximo error relativo de energía durante un ciclo para diferentes pasos temporales. A escalas muy pequeñas aparecen efectos de redondeo y se pierde la mejora estrictamente monótona.}
+\label{fig:energia_paso}
+\end{figure}
+
+\subsection{Estimación espectral del período}
+El análisis temporal de doce ciclos produjo un espectro con un primer máximo local prominente y armónicos asociados a la forma no sinusoidal de la señal. A partir de una FFT radix 2 de longitud $2^{18}=262144$ se estimó la frecuencia $f=0.1580794963$ ciclos por unidad de tiempo y el período $T_{\rm FFT}=6.3259310892$. Frente a $T_{\rm ref}=6.3259139$, el error relativo fue $2.717\times10^{-6}$, equivalente a aproximadamente 0,000272\%. La frecuencia del mayor bin espectral, $0.1583121$, no coincide exactamente con la frecuencia interpolada: el valor refinado se obtiene usando los bins vecinos del pico seleccionado.
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.78\linewidth]{06_espectro_fourier.png}
+\caption{Espectro de posición calculado con una FFT de implementación propia. La línea discontinua señala la componente fundamental estimada tras interpolación local.}
+\label{fig:fft}
+\end{figure}
+
+\subsection{Respuesta a una perturbación de velocidades}
+La perturbación opuesta $\delta=10^{-3}$ mantuvo exactamente nula la variación del momento lineal inicial (dentro de la representación numérica), porque las dos modificaciones se cancelan. Después de cuatro períodos, la separación espacial cuadrática media entre la órbita perturbada y la de referencia alcanzó $d_{\RMS}=0.02639517$ unidades adimensionales. La Figura~\ref{fig:perturbacion} muestra tanto la semejanza geométrica general como la separación temporal creciente. Este experimento establece que, para la perturbación y ventana elegidas, las trayectorias dejan de coincidir de forma cuantificable; no permite establecer por sí solo que la solución sea caótica.
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.94\linewidth]{07_perturbaciones.png}
+\caption{Comparación espacial de la trayectoria de referencia (línea continua) y la perturbada (línea discontinua), y separación $d_{\RMS}$ a lo largo de cuatro períodos. La escala vertical de la separación es adimensional.}
+\label{fig:perturbacion}
+\end{figure}
+
+\subsection{Validación cruzada y reproducibilidad}
+La suite \texttt{verificacion.py} ejecutó once controles de funcionamiento: fuerzas, datos iniciales, energía, magnitudes conservadas, cierre orbital, orden RK4, FFT e inversa, período estimado, conservación de impulso en la perturbación, separación medible y equivalencia entre motores. El resultado registrado en el repositorio fue \textbf{11/11 PASS} utilizando F2PY. En particular, las salidas de la interfaz F2PY y del ejecutable Fortran nativo coincidieron en la prueba cruzada (diferencia máxima reportada $0.00$ dentro de la precisión mostrada). Esta coincidencia comprueba la consistencia de las dos vías de invocación; ambas comparten el mismo integrador y, por tanto, no constituyen algoritmos independientes.
+
+La Tabla~\ref{tab:verificaciones} resume los indicadores más directamente vinculados con la pregunta central. El notebook ejecutado, los scripts, los datos CSV/JSON y las siete figuras originales se encuentran en la carpeta \texttt{Proyecto\_Final/} del repositorio del curso; las salidas se regeneran mediante \texttt{ejecutar\_todo.py} y el mecanismo de compilación está documentado en \texttt{README.md}.
+
+\begin{table}[!htbp]
+\centering
+\caption{Síntesis cuantitativa de la ejecución con F2PY. Cada magnitud se calcula mediante los scripts del repositorio, no se introduce como valor de prueba.}
+\label{tab:verificaciones}
+\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}Xr@{}}
+\toprule
+Magnitud / comprobación & Valor \\
+\midrule
+Energía inicial $E(0)$ & $-1.287141991766$ \\
+Máximo error relativo de energía (un ciclo, $h\approx0.001$) & $1.46\times10^{-13}$ \\
+Error de retorno completo tras un período & $2.64\times10^{-7}$ \\
+Orden temporal observado con RK4 & $4.277$ \\
+Período estimado por FFT propia & $6.32593109$ \\
+Error relativo del período de FFT & $2.72\times10^{-6}$ \\
+Separación espacial RMS tras cuatro ciclos ($\delta=0.001$) & $0.026395$ \\
+Pruebas automáticas satisfactorias & $11/11$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Discusión}
+\subsection{Respuesta a la pregunta central}
+El experimento de refinamiento permite responder de forma cuantitativa la primera parte de la pregunta central. En el rango de pasos donde el error de truncamiento es dominante, la precisión mejora aproximadamente como la cuarta potencia de $h$, con pendiente observada $4.277$. Paralelamente, la desviación de energía cae por varios órdenes de magnitud: de $2.69\times10^{-6}$ con $h\approx0.04$ a $1.46\times10^{-13}$ con $h\approx0.001$. Por tanto, las mejoras de resolución temporal son claramente medibles, pero dejan de producir ganancias sistemáticas cuando el error se aproxima al límite de la aritmética de doble precisión y a la referencia interna disponible.
+
+La reproducibilidad de la órbita se sustenta en diferentes pruebas que no son intercambiables. La Figura~\ref{fig:orbita} establece la correspondencia geométrica; la Figura~\ref{fig:conservacion} muestra que las magnitudes mecánicas permanecen estables dentro de la precisión del cálculo; el retorno aproximado tras un período verifica la consistencia temporal; y la estimación espectral contrasta una escala de tiempo que no fue impuesta al algoritmo de selección de frecuencias. El cierre orbital finito no invalida el resultado: el valor se estabiliza cerca de $2.64\times10^{-7}$ al refinar la malla, lo que resulta compatible con la utilización de condiciones iniciales y un período de referencia especificados con un número limitado de decimales. No sería riguroso reportarlo como \emph{error puro de RK4}.
+
+Respecto a la segunda parte, la modificación de velocidades elegida preserva el impulso inicial y genera una separación de $0.026395$ unidades después de cuatro ciclos. Este dato cuantifica sensibilidad en esa escala temporal, pero una separación creciente también puede aparecer entre soluciones periódicas cercanas que conservan regularidad. Para caracterizar caos haría falta un protocolo adicional, por ejemplo calcular exponentes de Lyapunov con reescalamiento y ensayar múltiples perturbaciones y tiempos de observación. Esa investigación excede el alcance aprobado.
+
+\subsection{Obstáculos de implementación y limitaciones}
+La principal dificultad metodológica fue distinguir tres fuentes de discrepancia que pueden confundirse: truncamiento de RK4, redondeo de la aritmética y precisión limitada de los datos iniciales. Si se ajusta la convergencia incluyendo indiscriminadamente los pasos más pequeños, el piso de precisión puede ocultar el orden del algoritmo. Se resolvió usando una referencia numérica con las \emph{mismas} condiciones iniciales y ajustando solo cinco tamaños de paso del régimen apropiado, sin eliminar de la tabla los resultados que exhiben saturación. Esta elección es reproducible y explica por qué los pasos más finos no mejoran siempre el error final.
+
+Una segunda decisión importante apareció en el análisis espectral. La trayectoria en ocho no genera una única sinusoide, por lo que el pico de mayor amplitud no tiene que corresponder automáticamente al período completo. Se seleccionó el primer máximo local prominente, tras retirar la media y aplicar una ventana de Hann, y se contrastó el período con el retorno orbital y con la literatura. La prueba de Fourier no reemplaza la evaluación mecánica de la simulación: aporta un diagnóstico complementario.
+
+El alcance físico también es limitado. Se emplea un sistema newtoniano plano de masas puntuales, sin fuerzas externas, efectos relativistas, dimensiones físicas asociadas a un sistema astronómico real ni tratamiento de encuentros singulares. RK4 no es un integrador simpléctico; por ello, errores energéticos muy pequeños durante un ciclo no autorizan a asegurar conservación a tiempos arbitrariamente largos. Finalmente, la prueba cruzada F2PY/nativo confirma que la interfaz no altera los cálculos, pero no constituye una validación contra un segundo integrador independiente.
+
+\clearpage
+\section{Conclusión}
+La simulación reprodujo la trayectoria periódica en ocho y permitió responder cuantitativamente la pregunta del proyecto. Refinar el paso de RK4 mejoró la precisión del estado y redujo el error energético con un comportamiento coherente con el orden cuatro, hasta alcanzar un régimen donde dominaron las limitaciones numéricas y la precisión de las condiciones iniciales. El análisis de Fourier proporcionó una estimación del período compatible con la referencia publicada, y el experimento de perturbación cuantificó una separación entre órbitas sin comprometer el momento lineal inicial.
+
+El resultado principal no consiste solo en dibujar una trayectoria: la coincidencia entre física, convergencia, período y pruebas automatizadas establece un conjunto de evidencias reproducibles. Como límites del trabajo permanecen la exactitud finita de los datos de partida, la ausencia de regularización de colisiones y la falta de un estudio formal de estabilidad a largo plazo. Estas limitaciones delimitan el alcance de las conclusiones, sin invalidar los experimentos desarrollados.
+
+\section*{Uso de herramientas de inteligencia artificial}
+Se utilizó ChatGPT (OpenAI) como apoyo para estructurar el desarrollo dada la densidad del proyecto, proponiendo una linea de trabajo y corrigiendo errores puntuales de codigo y redacción.
+
+\begin{thebibliography}{9}
+\bibitem{chenciner2000} A. Chenciner y R. Montgomery, ``A remarkable periodic solution of the three-body problem in the case of equal masses'', \emph{Annals of Mathematics}, vol. 152, n.º 3, pp. 881--901, 2000. \href{https://doi.org/10.2307/2661357}{doi:10.2307/2661357}.
+\bibitem{cooley1965} J. W. Cooley y J. W. Tukey, ``An algorithm for the machine calculation of complex Fourier series'', \emph{Mathematics of Computation}, vol. 19, n.º 90, pp. 297--301, 1965.
+\bibitem{nist2026} NIST, \emph{Digital Library of Mathematical Functions}, sec. 3.7(v), ``Runge--Kutta Method'', versión 1.2.8, 2026. \url{https://dlmf.nist.gov/3.7}.
+\bibitem{pinilla2026} C. Pinilla, \emph{Física Computacional (106018C): materiales de curso de las semanas 7, 9, 10, 11a y 11b}, Universidad del Valle, semestre 2026-II.
+\end{thebibliography}
+\end{document}
